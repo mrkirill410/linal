@@ -178,13 +178,22 @@
             margin-bottom: 20px;
             padding: 15px;
             background-color: #1e1e1e;
+            border: 1px solid transparent;
             border-radius: 8px;
             scroll-margin-top: 20px;
             transition: all 0.3s ease; /* Плавная анимация при перемещении */
         }
 
+        /* Подсветка всех карточек, в которых найдено слово */
+        .card.matched {
+            background-color: #19241b;
+            border-color: #4caf50;
+            box-shadow: 0 0 0 1px rgba(76, 175, 80, 0.35);
+        }
+
+        /* Дополнительный акцент при переходе к конкретной карточке */
         .card.highlight {
-            outline: 2px solid #4caf50;
+            outline: 2px solid #81c784;
         }
 
         /* Кружок (флажок) */
@@ -249,6 +258,38 @@
             color: #777; /* Текст становится тусклее */
             opacity: 0.7;
         }
+
+        /* Кнопка "Наверх" */
+        .to-top-btn {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            padding: 10px 16px;
+            font-size: 14px;
+            font-family: inherit;
+            font-weight: 500;
+            color: #ffffff;
+            background-color: #242424;
+            border: 1px solid #4caf50;
+            border-radius: 999px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            cursor: pointer;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(10px);
+            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease, background-color 0.2s ease;
+            z-index: 100;
+        }
+
+        .to-top-btn.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .to-top-btn:hover {
+            background-color: #2e4d32;
+        }
     </style>
 </head>
 <body>
@@ -256,7 +297,7 @@
     <div class="container" id="list-container">
         <div class="header">
             <h1>Линал</h1>
-            <button type="button" id="reset-btn" class="reset-btn">Сбросить</button>
+            <button type="button" id="reset-btn" class="reset-btn">Сбросить отмеченные пункты</button>
         </div>
 
         <!-- Быстрый поиск по всем определениям -->
@@ -279,6 +320,8 @@
 
         <!-- Элементы будут добавляться сюда через JavaScript -->
     </div>
+
+    <button type="button" id="to-top-btn" class="to-top-btn" title="Прокрутить наверх">↑ Наверх</button>
 
     <script>
         // Массив с данными и формулами в формате LaTeX
@@ -366,22 +409,25 @@
             cardsByOrder.push({ rawText: text, element: card });
         });
 
-        // Логика поиска по всем определениям
+        // Логика поиска по всем определениям и подсветки карточек
         const searchInput = document.getElementById('search-input');
         const searchClear = document.getElementById('search-clear');
         const searchResultsPanel = document.getElementById('search-results-panel');
         const searchMeta = document.getElementById('search-meta');
         const searchResultsList = document.getElementById('search-results-list');
         const resetBtn = document.getElementById('reset-btn');
+        const toTopBtn = document.getElementById('to-top-btn');
 
-        function clearCardHighlight() {
-            document.querySelectorAll('.card.highlight').forEach(el => {
-                el.classList.remove('highlight');
+        function clearCardStates() {
+            document.querySelectorAll('.card.matched, .card.highlight').forEach(el => {
+                el.classList.remove('matched', 'highlight');
             });
         }
 
         function scrollToCard(cardElement) {
-            clearCardHighlight();
+            document.querySelectorAll('.card.highlight').forEach(el => {
+                el.classList.remove('highlight');
+            });
             cardElement.classList.add('highlight');
             cardElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -401,7 +447,7 @@
         function updateSearch() {
             const query = searchInput.value.trim().toLowerCase();
             searchClear.classList.toggle('visible', searchInput.value.length > 0);
-            clearCardHighlight();
+            clearCardStates();
             searchResultsList.innerHTML = '';
 
             if (!query) {
@@ -411,6 +457,8 @@
             }
 
             const matches = cardsByOrder.filter(item => item.rawText.toLowerCase().includes(query));
+            matches.forEach(match => match.element.classList.add('matched'));
+
             searchResultsPanel.classList.add('visible');
 
             if (matches.length === 0) {
@@ -422,7 +470,7 @@
                 return;
             }
 
-            searchMeta.textContent = `Найдено совпадений: ${matches.length} (нажмите на пункт, чтобы перейти к нему)`;
+            searchMeta.textContent = `Найдено совпадений: ${matches.length} (совпадающие карточки подсвечены, нажмите на пункт для перехода)`;
 
             matches.forEach(match => {
                 const itemEl = document.createElement('div');
@@ -439,7 +487,7 @@
                 .slice()
                 .sort((a, b) => parseInt(a.element.dataset.order, 10) - parseInt(b.element.dataset.order, 10))
                 .forEach(item => {
-                    item.element.classList.remove('done', 'highlight');
+                    item.element.classList.remove('done', 'matched', 'highlight');
                     container.appendChild(item.element);
                 });
 
@@ -463,6 +511,15 @@
             searchInput.value = '';
             updateSearch();
             searchInput.focus();
+        });
+
+        // Кнопка "Наверх"
+        window.addEventListener('scroll', () => {
+            toTopBtn.classList.toggle('visible', window.scrollY > 300);
+        });
+
+        toTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
         // Запускаем рендеринг формул KaTeX после загрузки скриптов
