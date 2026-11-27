@@ -28,11 +28,147 @@
             max-width: 800px;
         }
 
+        /* Шапка с заголовком и кнопкой сброса */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
         /* Заголовок */
         h1 {
             font-size: 28px;
-            margin-bottom: 30px;
+            margin: 0;
             color: #ffffff;
+        }
+
+        .reset-btn {
+            padding: 8px 14px;
+            font-size: 14px;
+            font-family: inherit;
+            color: #e0e0e0;
+            background-color: #1e1e1e;
+            border: 1px solid #3a3a3a;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+        }
+
+        .reset-btn:hover {
+            background-color: #282828;
+            border-color: #4caf50;
+            color: #ffffff;
+        }
+
+        .reset-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Блок быстрого поиска */
+        .search-section {
+            margin-bottom: 24px;
+        }
+
+        .search-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 38px 12px 14px;
+            font-size: 15px;
+            font-family: inherit;
+            color: #ffffff;
+            background-color: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .search-input::placeholder {
+            color: #888;
+        }
+
+        .search-input:focus {
+            border-color: #4caf50;
+            box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
+        }
+
+        .search-clear {
+            position: absolute;
+            right: 10px;
+            background: transparent;
+            border: none;
+            color: #999;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 4px 6px;
+            display: none;
+        }
+
+        .search-clear:hover {
+            color: #fff;
+        }
+
+        .search-clear.visible {
+            display: block;
+        }
+
+        .search-results-panel {
+            margin-top: 10px;
+            display: none;
+        }
+
+        .search-results-panel.visible {
+            display: block;
+        }
+
+        .search-meta {
+            font-size: 13px;
+            color: #9e9e9e;
+            margin-bottom: 8px;
+        }
+
+        .search-results-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 320px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .search-result-item {
+            padding: 10px 14px;
+            background-color: #19221a;
+            border: 1px solid #2e4d32;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.45;
+            color: #d7ebd9;
+            white-space: pre-line;
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .search-result-item:hover {
+            background-color: #202d22;
+            border-color: #4caf50;
+        }
+
+        .search-empty {
+            padding: 12px 14px;
+            background-color: #221919;
+            border: 1px solid #4d2e2e;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #e5b8b8;
         }
 
         /* Стили для отдельного блока (карточки) */
@@ -43,7 +179,12 @@
             padding: 15px;
             background-color: #1e1e1e;
             border-radius: 8px;
+            scroll-margin-top: 20px;
             transition: all 0.3s ease; /* Плавная анимация при перемещении */
+        }
+
+        .card.highlight {
+            outline: 2px solid #4caf50;
         }
 
         /* Кружок (флажок) */
@@ -83,7 +224,8 @@
         }
 
         /* Чуть более крупный отступ для блочных формул KaTeX */
-        .text-content .katex-display {
+        .text-content .katex-display,
+        .search-result-item .katex-display {
             margin: 8px 0;
             overflow-x: auto;
             overflow-y: hidden;
@@ -112,7 +254,29 @@
 <body>
 
     <div class="container" id="list-container">
-        <h1>Линал</h1>
+        <div class="header">
+            <h1>Линал</h1>
+            <button type="button" id="reset-btn" class="reset-btn">Сбросить</button>
+        </div>
+
+        <!-- Быстрый поиск по всем определениям -->
+        <div class="search-section">
+            <div class="search-box">
+                <input
+                    type="text"
+                    id="search-input"
+                    class="search-input"
+                    placeholder="Введите слово для поиска по всем определениям..."
+                    autocomplete="off"
+                >
+                <button type="button" id="search-clear" class="search-clear" title="Очистить">&times;</button>
+            </div>
+            <div id="search-results-panel" class="search-results-panel">
+                <div id="search-meta" class="search-meta"></div>
+                <div id="search-results-list" class="search-results-list"></div>
+            </div>
+        </div>
+
         <!-- Элементы будут добавляться сюда через JavaScript -->
     </div>
 
@@ -160,59 +324,71 @@
         ];
 
         const container = document.getElementById('list-container');
+        const cardsByOrder = [];
 
         // Функция для генерации карточек
-        data.forEach(text => {
-            // Создаем контейнер карточки
+        data.forEach((text, index) => {
             const card = document.createElement('div');
             card.className = 'card';
+            card.dataset.rawText = text;
+            card.dataset.order = String(index);
 
-            // Создаем кружок
             const circle = document.createElement('div');
             circle.className = 'toggle-circle';
 
-            // Создаем блок с текстом
             const textContent = document.createElement('div');
             textContent.className = 'text-content';
             textContent.textContent = text;
 
-            // Собираем карточку
             card.appendChild(circle);
             card.appendChild(textContent);
 
-            // Добавляем логику нажатия
             card.addEventListener('click', () => {
-                // Переключаем класс done
                 card.classList.toggle('done');
 
-                // Логика перемещения вниз
                 if (card.classList.contains('done')) {
-                    // Если зачеркнули — перемещаем в конец контейнера
                     container.appendChild(card);
                 } else {
-                    // Если сняли галочку — возвращаем на исходное место по порядку номеров
-                    const firstUndone = Array.from(container.querySelectorAll('.card:not(.done)')).find(el => {
-                        const num1 = parseInt(el.textContent.split('.')[0], 10);
-                        const num2 = parseInt(card.textContent.split('.')[0], 10);
-                        return num1 > num2;
+                    const cardOrder = parseInt(card.dataset.order, 10);
+                    const firstUndoneAfter = Array.from(container.querySelectorAll('.card:not(.done)')).find(el => {
+                        return parseInt(el.dataset.order, 10) > cardOrder;
                     });
 
-                    if (firstUndone) {
-                        container.insertBefore(card, firstUndone);
+                    if (firstUndoneAfter) {
+                        container.insertBefore(card, firstUndoneAfter);
                     } else {
                         container.appendChild(card);
                     }
                 }
             });
 
-            // Добавляем карточку на страницу
             container.appendChild(card);
+            cardsByOrder.push({ rawText: text, element: card });
         });
 
-        // Запускаем рендеринг формул KaTeX после загрузки скриптов
-        document.addEventListener('DOMContentLoaded', () => {
+        // Логика поиска по всем определениям
+        const searchInput = document.getElementById('search-input');
+        const searchClear = document.getElementById('search-clear');
+        const searchResultsPanel = document.getElementById('search-results-panel');
+        const searchMeta = document.getElementById('search-meta');
+        const searchResultsList = document.getElementById('search-results-list');
+        const resetBtn = document.getElementById('reset-btn');
+
+        function clearCardHighlight() {
+            document.querySelectorAll('.card.highlight').forEach(el => {
+                el.classList.remove('highlight');
+            });
+        }
+
+        function scrollToCard(cardElement) {
+            clearCardHighlight();
+            cardElement.classList.add('highlight');
+            cardElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function renderMath(element) {
             if (typeof renderMathInElement === 'function') {
-                renderMathInElement(container, {
+                renderMathInElement(element, {
                     delimiters: [
                         { left: '$$', right: '$$', display: true },
                         { left: '$', right: '$', display: false }
@@ -220,6 +396,78 @@
                     throwOnError: false
                 });
             }
+        }
+
+        function updateSearch() {
+            const query = searchInput.value.trim().toLowerCase();
+            searchClear.classList.toggle('visible', searchInput.value.length > 0);
+            clearCardHighlight();
+            searchResultsList.innerHTML = '';
+
+            if (!query) {
+                searchResultsPanel.classList.remove('visible');
+                searchMeta.textContent = '';
+                return;
+            }
+
+            const matches = cardsByOrder.filter(item => item.rawText.toLowerCase().includes(query));
+            searchResultsPanel.classList.add('visible');
+
+            if (matches.length === 0) {
+                searchMeta.textContent = '';
+                const emptyBox = document.createElement('div');
+                emptyBox.className = 'search-empty';
+                emptyBox.textContent = 'Совпадений не найдено';
+                searchResultsList.appendChild(emptyBox);
+                return;
+            }
+
+            searchMeta.textContent = `Найдено совпадений: ${matches.length} (нажмите на пункт, чтобы перейти к нему)`;
+
+            matches.forEach(match => {
+                const itemEl = document.createElement('div');
+                itemEl.className = 'search-result-item';
+                itemEl.textContent = match.rawText;
+                itemEl.addEventListener('click', () => scrollToCard(match.element));
+                renderMath(itemEl);
+                searchResultsList.appendChild(itemEl);
+            });
+        }
+
+        function resetAll() {
+            cardsByOrder
+                .slice()
+                .sort((a, b) => parseInt(a.element.dataset.order, 10) - parseInt(b.element.dataset.order, 10))
+                .forEach(item => {
+                    item.element.classList.remove('done', 'highlight');
+                    container.appendChild(item.element);
+                });
+
+            searchInput.value = '';
+            updateSearch();
+        }
+
+        resetBtn.addEventListener('click', resetAll);
+
+        searchInput.addEventListener('input', updateSearch);
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                searchInput.value = '';
+                updateSearch();
+                searchInput.blur();
+            }
+        });
+
+        searchClear.addEventListener('click', () => {
+            searchInput.value = '';
+            updateSearch();
+            searchInput.focus();
+        });
+
+        // Запускаем рендеринг формул KaTeX после загрузки скриптов
+        document.addEventListener('DOMContentLoaded', () => {
+            renderMath(container);
         });
     </script>
 </body>
